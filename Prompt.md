@@ -47,7 +47,7 @@ Update all 10 stateless microservice Deployments (skip redis-cart and loadgenera
 - Give me the exact kubectl apply command to deploy this to AKS.
 
 
-## CPU memory - request limit
+## CPU memory - request limit - observation - cost
 
 can you see the issue - CPU and memory Request and limit set in yaml file
 
@@ -102,3 +102,109 @@ Events:
   Normal   NoVMEventScheduled  35m   custom-scheduledevents-consolidated-condition-plugin-monitor  Node condition VMEventScheduled is now: Unknown, reason: NoVMEventScheduled, message: "Unable to verify scheduled events (IMDS unavailable)"
   Normal   NoVMEventScheduled  34m   custom-scheduledevents-consolidated-condition-plugin-monitor  Node condition VMEventScheduled is now: False, reason: NoVMEventScheduled, message: "VM has no scheduled event"
 ➜  argo-rollouts-and-observability git:(phase-2a-native-zero-downtime) ✗ 
+
+
+## cpu request update
+
+#### Strict Scope & Guardrails
+- ONLY inspect and modify: release/ak-k8s-manifests.yaml
+- DO NOT read or modify any other files or directories.
+- DO NOT change any resources.limits values (leave all existing CPU and memory limits completely untouched).
+- DO NOT change replicas, strategy, preStop, terminationGracePeriodSeconds, PDBs, images, probes, or env vars.
+- DO NOT run any live cluster commands (kubectl apply, etc.).
+
+#### Task: Right-Size resources.requests Based on Measured k6 Load
+Update ONLY resources.requests.cpu and resources.requests.memory for each Deployment in release/ak-k8s-manifests.yaml to the exact values below:
+
+- cartservice: cpu: 60m, memory: 50Mi
+- adservice: cpu: 35m, memory: 96Mi
+- frontend: cpu: 35m, memory: 32Mi
+- recommendationservice: cpu: 25m, memory: 48Mi
+- productcatalogservice: cpu: 20m, memory: 24Mi
+- currencyservice: cpu: 20m, memory: 40Mi
+- emailservice: cpu: 15m, memory: 48Mi
+- paymentservice: cpu: 15m, memory: 36Mi
+- checkoutservice: cpu: 15m, memory: 20Mi
+- shippingservice: cpu: 15m, memory: 20Mi
+- redis-cart: cpu: 20m, memory: 32Mi
+
+#### Output Required
+- Verify valid YAML syntax and confirm that no resources.limits fields were modified.
+- Print a concise before/after table of CPU and memory requests for all 11 Deployments.
+
+
+#### added envoy gtw and re tested with pdb, preStop, etc
+
+➜  argo-rollouts-and-observability git:(phase-2a-native-zero-downtime) ✗ kubectl rollout restart deployment/frontend && kubectl rollout status deployment/frontend
+deployment.apps/frontend restarted
+Waiting for deployment "frontend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "frontend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "frontend" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "frontend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "frontend" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "frontend" rollout to finish: 1 old replicas are pending termination...
+deployment "frontend" successfully rolled out
+➜  argo-rollouts-and-observability git:(phase-2a-native-zero-downtime) ✗ 
+
+
+➜  argo-rollouts-and-observability git:(phase-2a-native-zero-downtime) ✗ docker run --rm -it -e TARGET_URL="$TARGET_URL" -v "$(pwd)/load-test.js:/load-test.js" grafana/k6 run /load-test.js
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /load-test.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 10 max VUs, 30m30s max duration (incl. graceful stop):
+              * default: 10 looping VUs for 30m0s (gracefulStop: 30s)
+
+^C
+
+  █ THRESHOLDS 
+
+    http_req_duration
+    ✓ 'p(95)<500' p(95)=348.82ms
+
+    http_req_failed
+    ✓ 'rate==0' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 1348    29.367526/s
+    checks_succeeded...: 100.00% 1348 out of 1348
+    checks_failed......: 0.00%   0 out of 1348
+
+    ✓ homepage 200
+    ✓ set currency 302
+    ✓ product page 200
+    ✓ add to cart 200
+    ✓ empty cart 302
+
+    HTTP
+    http_req_duration..............: avg=125.66ms min=111.19µs med=74.94ms max=1.36s p(90)=257.34ms p(95)=348.82ms
+      { expected_response:true }...: avg=125.66ms min=111.19µs med=74.94ms max=1.36s p(90)=257.34ms p(95)=348.82ms
+    http_req_failed................: 0.00%  0 out of 1617
+    http_reqs......................: 1617   35.22796/s
+
+    EXECUTION
+    iteration_duration.............: avg=1.76s    min=1.31s    med=1.64s   max=2.98s p(90)=2.47s    p(95)=2.85s   
+    iterations.....................: 261    5.686146/s
+    vus............................: 10     min=10        max=10
+    vus_max........................: 10     min=10        max=10
+
+    NETWORK
+    data_received..................: 9.6 MB 210 kB/s
+    data_sent......................: 291 kB 6.3 kB/s
+
+
+
+
+running (00m45.9s), 00/10 VUs, 261 complete and 10 interrupted iterations
+default ✗ [--------------------------------------] 10 VUs  00m47.0s/30m0s
+ERRO[0047] test run was aborted because k6 received a 'interrupt' signal
