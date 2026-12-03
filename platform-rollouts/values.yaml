@@ -1,0 +1,46 @@
+gateway:
+  name: online-boutique-gw
+  className: eg
+  httpRouteName: frontend-route
+
+defaults:
+  replicas: 2
+  steps:
+    - setWeight: 50
+    - pause: { duration: 30s }
+    - setWeight: 100
+
+services:
+  frontend:
+    enabled: true
+    replicas: 2
+    gatewayAPI:
+      stableService: frontend-stable
+      canaryService: frontend-canary
+      targetPort: 8080
+    steps:
+      - setWeight: 10
+      - pause: { duration: 30s }
+      - setWeight: 20
+      - pause: { duration: 30s }
+      - setWeight: 50
+      - pause: { duration: 30s }
+      - setWeight: 100
+  currencyservice:
+    enabled: true
+  productcatalogservice:
+    enabled: true
+  cartservice:
+    enabled: true
+  checkoutservice:
+    enabled: false
+  paymentservice:
+    enabled: false
+  shippingservice:
+    enabled: false
+  emailservice:
+    enabled: false
+  recommendationservice:
+    enabled: false
+  adservice:
+    enabled: false

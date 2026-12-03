@@ -1,0 +1,19 @@
+{{- range $name, $svc := .Values.services }}
+{{- if and $svc.enabled $svc.gatewayAPI }}
+{{- range $serviceName := list $svc.gatewayAPI.stableService $svc.gatewayAPI.canaryService }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $serviceName | quote }}
+  namespace: {{ $.Release.Namespace | quote }}
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ $name | quote }}
+  ports:
+    - port: 80
+      targetPort: {{ $svc.gatewayAPI.targetPort | default 8080 }}
+{{- end }}
+{{- end }}
+{{- end }}
